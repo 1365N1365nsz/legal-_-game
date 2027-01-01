@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بازی کلمات حقوقی — میکرونکات</title>
+<style>
+  *{box-sizing:border-box;font-family:Vazirmatn, Tahoma, sans-serif}
+  body{margin:0;min-height:100vh;background:linear-gradient(160deg,#30186b,#6d28d9 55%,#0ea5e9);color:#fff;display:flex;justify-content:center;padding:16px}
+  .app{width:min(430px,100%);text-align:center}
+  h1{font-size:26px;margin:8px 0 2px} p.sub{opacity:.85;margin:0 0 14px;font-size:14px}
+  .words{background:rgba(255,255,255,.14);border-radius:18px;padding:12px;margin-bottom:16px}
+  .words .w{display:inline-block;background:#fff;color:#4c1d95;border-radius:999px;padding:5px 12px;margin:3px;font-weight:700}
+  .words .w.done{background:#22c55e;color:#fff;text-decoration:line-through}
+  .tray{min-height:58px;display:flex;justify-content:center;align-items:center;gap:6px;margin:10px 0 18px}
+  .tray span{width:44px;height:44px;border-radius:50%;background:#fde68a;color:#78350f;display:grid;place-items:center;font-size:22px;font-weight:900}
+  .tray .ph{opacity:.5;font-size:14px;width:auto;padding:0 8px;background:transparent;color:#fff}
+  .circle{position:relative;width:280px;height:280px;margin:6px auto 20px}
+  .letter{position:absolute;width:62px;height:62px;border-radius:50%;border:3px solid #fff;background:#f8fafc;color:#312e81;font-size:26px;font-weight:900;cursor:pointer;box-shadow:0 6px 14px rgba(0,0,0,.25)}
+  .letter.sel{background:#f59e0b;color:#fff;transform:scale(.92)}
+  .letter.used{opacity:.25;pointer-events:none}
+  .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  button.act{background:#fff;color:#4c1d95;border:0;border-radius:999px;padding:11px 18px;font-weight:800;cursor:pointer;font-size:15px}
+  button.act.primary{background:#f59e0b;color:#fff}
+  #msg{min-height:26px;margin-top:12px;font-weight:700}
+  .score{font-size:14px;opacity:.9}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>⚖️ بازی کلمات حقوقی</h1>
+  <p class="sub">روی حروف دایره کلیک کن تا کلمه حقوقی بسازی — مثل آمیرزا</p>
+  <div class="words" id="words"></div>
+  <div class="tray" id="tray"><span class="ph">کلمه‌ات اینجا ساخته می‌شه…</span></div>
+  <div class="circle" id="circle"></div>
+  <div class="btns">
+    <button class="act" onclick="clearSel()">پاک کن ✖</button>
+    <button class="act" onclick="randomHint()">💡 راهنما</button>
+    <button class="act primary" onclick="check()">ثبت کلمه ✓</button>
+  </div>
+  <div id="msg"></div>
+  <div class="score" id="score"></div>
+</div>
+<script>
+const LEVELS=[
+  {scramble:"یمکحضاق", words:["قاضی","حکم","حاکم","قیم"]},
+  {scramble:"لیکواعدا", words:["دعوا","وکیل","عادل","وکلا","دعوی"]},
+  {scramble:"همکمحا", words:["محکمه","حکم","محکم","حاکم"]},
+  {scramble:"حکانقلاط", words:["طلاق","نکاح","نقل","حلق"]},
+  {scramble:"نقوان", words:["قانون","قوا","وان"]},
+];
+let li=0, picked=[], found=new Set(), score=0;
+const $=id=>document.getElementById(id);
+
+function renderLevel(){
+  picked=[]; found=new Set();
+  const L=LEVELS[li];
+  $("words").innerHTML = "کلمات مرحله "+(li+1)+" :<br>" + L.words.map(w=>`<span class="w" id="w-${w}">${"_ ".repeat(w.length).trim()}</span>`).join("");
+  const c=$("circle"); c.innerHTML="";
+  const letters=[...L.scramble];
+  letters.forEach((ch,i)=>{
+    const a=(i/letters.length)*Math.PI*2 - Math.PI/2;
+    const x=109+Math.cos(a)*88, y=109+Math.sin(a)*88;
+    const b=document.createElement("button");
+    b.className="letter"; b.textContent=ch; b.dataset.i=i;
+    b.style.left=x+"px"; b.style.top=y+"px";
+    b.onclick=()=>pick(i,ch,b);
+    c.appendChild(b);
+  });
+  drawTray(); updateScore();
+}
+function pick(i,ch,btn){
+  if(picked.some(p=>p.i===i)) return;
+  picked.push({i,ch}); btn.classList.add("sel"); drawTray();
+}
+function drawTray(){
+  $("tray").innerHTML = picked.length
+    ? picked.map(p=>`<span>${p.ch}</span>`).join("")
+    : `<span class="ph">کلمه‌ات اینجا ساخته می‌شه…</span>`;
+}
+function clearSel(){ picked=[]; document.querySelectorAll(".letter.sel").forEach(b=>b.classList.remove("sel")); drawTray(); }
+function check(){
+  const w=picked.map(p=>p.ch).join("");
+  const L=LEVELS[li];
+  if(L.words.includes(w) && !found.has(w)){
+    found.add(w); score+= w.length*10;
+    $("w-"+w).textContent=w; $("w-"+w).classList.add("done");
+    $("msg").textContent="آفرین! 🎉 «"+w+"» درست بود";
+    picked.forEach(p=>document.querySelector(`[data-i="${p.i}"]`)?.classList.add("used"));
+    picked=[];
+    if(found.size===L.words.length){ $("msg").textContent="مرحله تمام شد! 🏆"; setTimeout(next,900); }
+  } else {
+    $("msg").textContent = w ? "این کلمه نیست، دوباره تلاش کن 🤔" : "اول حروف را انتخاب کن";
+    clearSel();
+  }
+  drawTray(); updateScore();
+}
+function randomHint(){
+  const L=LEVELS[li], left=L.words.filter(w=>!found.has(w));
+  if(!left.length) return;
+  const w=left[Math.floor(Math.random()*left.length)];
+  $("msg").textContent="راهنما: کلمه‌ای "+w.length+" حرفی با «"+[...w][0]+"» شروع می‌شه";
+}
+function next(){ li++; if(li>=LEVELS.length){ $("msg").textContent="همه مراحل تمام شد! امتیاز: "+score; li=0; score=0; } renderLevel(); }
+function updateScore(){ $("score").textContent="امتیاز: "+score+" ⭐"; }
+renderLevel();
+</script>
+</body>
+</html>
